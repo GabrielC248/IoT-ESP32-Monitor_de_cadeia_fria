@@ -1,0 +1,1 @@
+void aht10_task(void *pvParameters);

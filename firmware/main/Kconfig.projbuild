@@ -2,6 +2,20 @@ menu "Cold Chain Monitor Configuration"
 
     menu "AHT10 Configuration"
 
+        config AHT10_SDA_GPIO
+            int "AHT10 SDA GPIO"
+            default 11
+            range 0 48
+            help
+                Pino SDA para o sensor AHT10
+
+        config AHT10_SCL_GPIO
+            int "AHT10 SCL GPIO"
+            default 12
+            range 0 48
+            help
+                Pino SCL para o sensor AHT10
+
         config AHT10_I2C_ADDRESS
             hex "AHT10 I2C Address"
             default 0x38
@@ -9,26 +23,72 @@ menu "Cold Chain Monitor Configuration"
             help
                 Endereço I2C do sensor AHT10
 
-        config AHT10_SDA_GPIO
-            int "AHT10 SDA GPIO"
-            default 4
-            range 0 48
+        config AHT10_I2C_PORT
+            int "AHT10 I2C Port"
+            default 0
+            range 0 1
             help
-                Pino SDA para o sensor AHT10
-
-        config AHT10_SCL_GPIO
-            int "AHT10 SCL GPIO"
-            default 5
-            range 0 48
-            help
-                Pino SCL para o sensor AHT10
-        
+                Número da porta I2C para o sensor AHT10
+                
         config AHT10_I2C_FREQ_HZ
             int "AHT10 I2C Frequency"
             default 100000
-            range 0 400000
+            range 100000 400000
             help
                 Frequência do barramento I2C para o sensor AHT10
+
+        config AHT10_SAMPLE_RATE_MS
+            int "Intervalo de leitura"
+            default 1000
+            range 1000 60000
+            help
+                Intervalo entre cada leitura do sensor AHT10 em milissegundos
+
+    endmenu
+
+    menu "AHT20 Configuration"
+
+        config AHT20_SDA_GPIO
+            int "AHT20 SDA GPIO"
+            default 10
+            range 0 48
+            help
+                Pino SDA para o sensor AHT20
+
+        config AHT20_SCL_GPIO
+            int "AHT20 SCL GPIO"
+            default 9
+            range 0 48
+            help
+                Pino SCL para o sensor AHT20
+
+        config AHT20_I2C_ADDRESS
+            hex "AHT20 I2C Address"
+            default 0x38
+            range 0x00 0x7F
+            help
+                Endereço I2C do sensor AHT20
+
+        config AHT20_I2C_PORT
+            int "AHT20 I2C Port"
+            default 1
+            range 0 1
+            help
+                Número da porta I2C para o sensor AHT20
+                
+        config AHT20_I2C_FREQ_HZ
+            int "AHT20 I2C Frequency"
+            default 100000
+            range 100000 400000
+            help
+                Frequência do barramento I2C para o sensor AHT20
+
+        config AHT20_SAMPLE_RATE_MS
+            int "Intervalo de leitura"
+            default 1000
+            range 1000 60000
+            help
+                Intervalo entre cada leitura do sensor AHT20 em milissegundos
 
     endmenu
 
