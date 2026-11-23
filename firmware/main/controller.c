@@ -29,7 +29,7 @@ void controller_task(void *pvParameters)
     uint32_t notify_bits = 0;
 
     while (1) {
-        // Aguarda até 50 ms por uma leitura na fila de temperatura e umidade.
+        // Aguarda até 50 ms por uma leitura na fila de temperatura e umidade
         if (xQueueReceive(sensors_queue, &reading, pdMS_TO_TICKS(50)) == pdTRUE) {
             if (reading.valid) {
                 ESP_LOGI(TAG, "[%s] Temp: %.2f C | Umidade: %.2f %%",
@@ -46,10 +46,16 @@ void controller_task(void *pvParameters)
         // ULONG_MAX limpa todos os bits lidos ao sair, evitando processar o mesmo evento duas vezes
         if (xTaskNotifyWait(0x00, ULONG_MAX, &notify_bits, 0) == pdTRUE) {
             if (notify_bits & NOTIFY_LDR_LIGHT) {
-                ESP_LOGW(TAG, "[LDR] Luz detectada! Possível tampa ABERTA.");
+                ESP_LOGW(TAG, "[LDR] Luz detectada! Possível tampa ABERTA!");
             }
             if (notify_bits & NOTIFY_LDR_DARK) {
-                ESP_LOGI(TAG, "[LDR] Ambiente escuro. Tampa FECHADA.");
+                ESP_LOGI(TAG, "[LDR] Ambiente escuro! Tampa FECHADA!");
+            }
+            if (notify_bits & NOTIFY_MC38A_OPEN) {
+                ESP_LOGW(TAG, "[MC-38A] Contato magnético ABERTO! Tampa ABERTA!");
+            }
+            if (notify_bits & NOTIFY_MC38A_CLOSED) {
+                ESP_LOGI(TAG, "[MC-38A] Contato magnético FECHADO! Tampa FECHADA!");
             }
         }
     }
