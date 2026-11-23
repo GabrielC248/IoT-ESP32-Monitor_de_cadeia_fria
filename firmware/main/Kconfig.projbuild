@@ -38,7 +38,7 @@ menu "Cold Chain Monitor Configuration"
                 Frequência do barramento I2C para o sensor AHT10
 
         config AHT10_SAMPLE_RATE_MS
-            int "Intervalo de leitura"
+            int "Intervalo de leitura do AHT10"
             default 1000
             range 1000 60000
             help
@@ -84,11 +84,43 @@ menu "Cold Chain Monitor Configuration"
                 Frequência do barramento I2C para o sensor AHT20
 
         config AHT20_SAMPLE_RATE_MS
-            int "Intervalo de leitura"
+            int "Intervalo de leitura do AHT20"
             default 1000
             range 1000 60000
             help
                 Intervalo entre cada leitura do sensor AHT20 em milissegundos
+
+    endmenu
+
+    menu "LDR Configuration"
+
+        config LDR_GPIO
+            int "LDR GPIO"
+            default 5
+            range 1 10
+            help
+                GPIO conectado ao LDR, usar os pinos do ADC1 (GPIOs 1 a 10) para evitar conflitos com o Wi-Fi
+
+        config LDR_THRESHOLD_RAW
+            int "Valor bruto do limiar de luminosidade do LDR"
+            default 800
+            range 100 4000
+            help
+                Valor bruto do ADC (0-4095) em qual a tampa é considerada aberta
+
+        config LDR_HYSTERESIS_RAW
+            int "Histerese do LDR"
+            default 100
+            range 0 1000
+            help
+                Margem para evitar oscilações quando a luz está próxima do limiar
+
+        config LDR_SAMPLE_RATE_MS
+            int "Intervalo de leitura do LDR"
+            default 300
+            range 50 5000
+            help
+                Intervalo entre as leituras do LDR em milissegundos
 
     endmenu
 
