@@ -124,4 +124,22 @@ menu "Cold Chain Monitor Configuration"
 
     endmenu
 
+    menu "MC-38A Configuration"
+
+        config MC38A_GPIO
+            int "MC-38A GPIO"
+            default 7
+            range 0 48
+            help
+                GPIO conectado ao sensor magnético MC-38A
+
+        config MC38A_DEBOUNCE_MS
+            int "Tempo de debounce do MC-38A"
+            default 50
+            range 10 500
+            help
+                Tempo de estabilização do sinal do MC-38A em milissegundos para evitar leituras falsas
+
+    endmenu
+
 endmenu

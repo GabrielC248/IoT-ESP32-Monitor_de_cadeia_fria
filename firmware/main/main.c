@@ -8,6 +8,7 @@
 #include "aht10.h"
 #include "aht20.h"
 #include "ldr.h"
+#include "mc38a.h"
 
 static const char *TAG = "app_main";
 
@@ -25,4 +26,5 @@ void app_main(void)
     xTaskCreate(aht10_task, "aht10_task", 3072, (void *)sensor_queue, 5, NULL);
     xTaskCreate(aht20_task, "aht20_task", 3072, (void *)sensor_queue, 5, NULL);
     xTaskCreate(ldr_task,   "ldr_task",   2560, (void *)controller_handle, 4, NULL);
+    xTaskCreate(mc38a_task, "mc38a_task", 2560, (void *)controller_handle, 6, NULL);
 }
