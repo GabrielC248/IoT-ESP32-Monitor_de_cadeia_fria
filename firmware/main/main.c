@@ -9,6 +9,8 @@
 #include "aht20.h"
 #include "ldr.h"
 #include "mc38a.h"
+#include "wifi.h"
+#include "http-client.h"
 
 static const char *TAG = "app_main";
 
@@ -27,4 +29,6 @@ void app_main(void)
     xTaskCreate(aht20_task, "aht20_task", 3072, (void *)sensor_queue, 5, NULL);
     xTaskCreate(ldr_task,   "ldr_task",   2560, (void *)controller_handle, 4, NULL);
     xTaskCreate(mc38a_task, "mc38a_task", 2560, (void *)controller_handle, 6, NULL);
+    xTaskCreate(wifi_task, "wifi_task", 4056, NULL, 3, NULL);
+    xTaskCreate(http_task, "http_task", 2560, NULL, 3, NULL);
 }

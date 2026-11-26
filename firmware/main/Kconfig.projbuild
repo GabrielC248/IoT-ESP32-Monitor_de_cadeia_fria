@@ -142,4 +142,44 @@ menu "Cold Chain Monitor Configuration"
 
     endmenu
 
+    menu "Wi-Fi"
+
+        config WIFI_SSID1
+            string "SSID 1"
+            default ""
+
+        config WIFI_PASSWORD1
+            string "PASSWORD 1"
+            default ""
+        
+        config WIFI_SSID2
+            string "SSID 2"
+            default "ssd2"
+
+        config WIFI_PASSWORD2
+            string "PASSWORD 2"
+            default "senha2"
+
+        config WIFI_SSID3
+            string "SSID 3"
+            default ""
+
+        config WIFI_PASSWORD3
+            string "PASSWORD 3"
+            default ""
+
+    endmenu
+
+    menu "HTTP"
+
+    config HTTP_SERVER_URL
+        string "URL do servidor HTTP"
+        default "http://httpbin.org/get"
+
+    config HTTP_TIMEOUT
+        int "Timeout da requisicao (ms)"
+        default 60000
+
+    endmenu
+
 endmenu
