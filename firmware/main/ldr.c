@@ -70,6 +70,8 @@ static esp_err_t ldr_read(int *out_raw)
         sum += sample;
     }
     *out_raw = sum / ADC_SAMPLES;
+    
+    ESP_LOGD(TAG, "Leitura do LDR: %d", *out_raw);
 
     return ESP_OK;
 }

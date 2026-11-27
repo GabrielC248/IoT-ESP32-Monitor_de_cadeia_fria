@@ -1,17 +1,35 @@
 menu "Cold Chain Monitor Configuration"
 
+    menu "Cold Chain Parameters"
+
+        config MIN_TEMP
+            int "Temperatura mínima em °C"
+            default 24
+            range 0 30
+            help
+                Abaixo desta temperatura o sistema entra em estado CRÍTICO
+
+        config MAX_TEMP
+            int "Temperatura máxima em °C"
+            default 26
+            range 0 30
+            help
+                Acima desta temperatura o sistema entra em estado CRÍTICO
+
+    endmenu
+
     menu "AHT10 Configuration"
 
         config AHT10_SDA_GPIO
             int "AHT10 SDA GPIO"
-            default 11
+            default 10
             range 0 48
             help
                 Pino SDA para o sensor AHT10
 
         config AHT10_SCL_GPIO
             int "AHT10 SCL GPIO"
-            default 12
+            default 9
             range 0 48
             help
                 Pino SCL para o sensor AHT10
@@ -50,14 +68,14 @@ menu "Cold Chain Monitor Configuration"
 
         config AHT20_SDA_GPIO
             int "AHT20 SDA GPIO"
-            default 10
+            default 11
             range 0 48
             help
                 Pino SDA para o sensor AHT20
 
         config AHT20_SCL_GPIO
             int "AHT20 SCL GPIO"
-            default 9
+            default 12
             range 0 48
             help
                 Pino SCL para o sensor AHT20
@@ -140,6 +158,37 @@ menu "Cold Chain Monitor Configuration"
             help
                 Tempo de estabilização do sinal do MC-38A em milissegundos para evitar leituras falsas
 
+    endmenu
+
+    menu "LED RGB Configuration"
+
+        config LED_RGB_R_GPIO
+            int "Pino GPIO da cor vermelha do LED RGB"
+            default 18
+            range 0 48
+            help
+                GPIO conectado ao pino R do LED RGB
+
+        config LED_RGB_G_GPIO
+            int "Pino GPIO da cor verde do LED RGB"
+            default 17
+            range 0 48
+            help
+                GPIO conectado ao pino G do LED RGB
+
+        config LED_RGB_B_GPIO
+            int "Pino GPIO da cor azul do LED RGB"
+            default 16
+            range 0 48
+            help
+                GPIO conectado ao pino B do LED RGB
+
+        config LED_RGB_BRIGHTNESS_PCT
+            int "Brilho máximo do LED RGB"
+            default 50
+            range 1 100
+            help
+                Limitação em porcentagem do duty cycle para evitar brilho excessivo
     endmenu
 
 endmenu
