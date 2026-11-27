@@ -20,6 +20,7 @@ const Dispositivo = sequelize.define('Dispositivo', {
 const Leitura = sequelize.define('Leitura', {
   temp_interna: { type: DataTypes.FLOAT, allowNull: false },
   temp_externa: { type: DataTypes.FLOAT, allowNull: true },
+  umidade_interna: { type: DataTypes.FLOAT, allowNull: true },
   umidade_externa: { type: DataTypes.FLOAT, allowNull: true },
   porta_aberta: { type: DataTypes.BOOLEAN, defaultValue: false },
   luz_interna: { type: DataTypes.FLOAT, allowNull: true },
@@ -36,7 +37,7 @@ const EventoPorta = sequelize.define('EventoPorta', {
 }, { tableName: 'eventos_porta' });
 
 const Excursao = sequelize.define('Excursao', {
-  tipo: { type: DataTypes.STRING, allowNull: false }, // TEMPERATURA_ALTA, TEMPERATURA_BAIXA, PORTA_ABERTA
+  tipo: { type: DataTypes.STRING, allowNull: false }, // TEMPERATURA_ALTA, TEMPERATURA_BAIXA, PORTA_ABERTA, LUMINOSIDADE_ALTA
   inicio: { type: DataTypes.DATE, allowNull: false },
   fim: { type: DataTypes.DATE, allowNull: true },
   temp_max: { type: DataTypes.FLOAT, allowNull: true },

@@ -18,7 +18,7 @@ app.use('/api', apiRoutes);
 async function iniciar() {
   try {
     await sequelize.authenticate();
-    await sequelize.sync();
+    await sequelize.sync({ alter: true });
     console.log('✅ Conectado ao MySQL e tabelas sincronizadas!');
 
     // Cria usuário padrão para facilitar os testes e a demo

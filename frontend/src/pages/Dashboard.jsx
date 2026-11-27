@@ -37,8 +37,13 @@ function CustomTooltip({ active, payload, label }) {
       <div className="mono" style={{ fontWeight: 700, fontSize: 14 }}>
         {Number(item.temp_interna).toFixed(2)} °C
       </div>
+      {item.umidade_interna != null && (
+        <div className="mono" style={{ color: 'var(--text-muted)', marginTop: 2 }}>
+          Umidade: {Number(item.umidade_interna).toFixed(1)}%
+        </div>
+      )}
       <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>
-        Porta: {item.porta_aberta ? 'Aberta' : 'Fechada'}
+        Porta: {item.porta_aberta ? 'Aberta' : 'Fechada'} · Luz: {item.luz_interna > 500 ? 'Claro' : 'Escuro'}
       </div>
     </div>
   );
@@ -69,6 +74,13 @@ export function Dashboard({
     (ultimaLeitura.temp_interna > tempMax || ultimaLeitura.temp_interna < tempMin);
 
   const portaAbertaAgora = Boolean(ultimaLeitura?.porta_aberta);
+  const luzDetectadaAgora =
+    ultimaLeitura?.luz_interna != null && Number(ultimaLeitura.luz_interna) > 500;
+  const luzPercentual =
+    ultimaLeitura?.luz_interna != null
+      ? Math.min(100, Math.max(0, Math.round((Number(ultimaLeitura.luz_interna) / 1023) * 100)))
+      : null;
+
   const limiteAnomalia = Math.max(60, tempoMaxPorta);
 
   return (
@@ -113,6 +125,18 @@ export function Dashboard({
               <div className="sensor-item">
                 <span className="sensor-label">
                   <Icon.Droplets size={16} />
+                  Umidade interna
+                </span>
+                <span className="sensor-val mono">
+                  {ultimaLeitura?.umidade_interna != null
+                    ? `${Number(ultimaLeitura.umidade_interna).toFixed(1)}%`
+                    : '--'}
+                </span>
+              </div>
+
+              <div className="sensor-item">
+                <span className="sensor-label">
+                  <Icon.Droplets size={16} />
                   Ambiente externo
                 </span>
                 <span className="sensor-val mono">
@@ -121,7 +145,7 @@ export function Dashboard({
                     : '--'}
                   {ultimaLeitura?.umidade_externa != null && (
                     <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
-                      · {ultimaLeitura.umidade_externa.toFixed(0)}%
+                      {' '}· {ultimaLeitura.umidade_externa.toFixed(0)}%
                     </span>
                   )}
                 </span>
@@ -147,14 +171,21 @@ export function Dashboard({
               <div className="sensor-item">
                 <span className="sensor-label">
                   <Icon.Sun size={16} />
-                  Luz interna
+                  Luz interna (LDR)
                 </span>
-                <span className="sensor-val">
-                  {ultimaLeitura?.luz_interna != null
-                    ? ultimaLeitura.luz_interna > 500
-                      ? 'Claro'
-                      : 'Escuro'
-                    : '--'}
+                <span className="sensor-val mono">
+                  {ultimaLeitura?.luz_interna != null ? (
+                    <>
+                      {luzDetectadaAgora ? 'Claro' : 'Escuro'}
+                      {luzPercentual !== null && (
+                        <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
+                          {' '}· {luzPercentual}%
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    '--'
+                  )}
                 </span>
               </div>
 
@@ -182,9 +213,13 @@ export function Dashboard({
             <div className="alert-chip warn">
               Porta aberta no momento — acompanhe o fechamento para evitar aquecimento.
             </div>
+          ) : luzDetectadaAgora ? (
+            <div className="alert-chip warn">
+              Luminosidade detectada (LDR) com a porta fechada — verifique a vedação da caixa térmica.
+            </div>
           ) : (
             <div className="alert-chip ok">
-              Sem excursões ativas · temperatura dentro da faixa permitida.
+              Sem excursões ativas · temperatura, umidade e vedação dentro do esperado.
             </div>
           )}
         </section>

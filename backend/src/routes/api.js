@@ -15,6 +15,7 @@ router.post('/leituras', autenticarDispositivo, async (req, res) => {
     const {
       temp_interna,
       temp_externa = null,
+      umidade_interna = null,
       umidade_externa = null,
       porta_aberta = false,
       luz_interna = null,
@@ -119,6 +120,7 @@ router.post('/leituras', autenticarDispositivo, async (req, res) => {
       dispositivo_id: disp.id,
       temp_interna,
       temp_externa,
+      umidade_interna,
       umidade_externa,
       porta_aberta: porta,
       luz_interna,
@@ -249,12 +251,13 @@ router.get('/relatorios/csv', autenticarUsuario, async (req, res) => {
     }
 
     const leituras = await Leitura.findAll({ where, order: [['lido_em', 'ASC']] });
-    const cabecalho = 'Data_Hora;Temp_Interna_C;Temp_Externa_C;Umidade_Externa_%;Porta_Aberta;Luz_Interna;Status\n';
+    const cabecalho = 'Data_Hora;Temp_Interna_C;Umidade_Interna_%;Temp_Externa_C;Umidade_Externa_%;Porta_Aberta;Luz_Interna;Status\n';
     const linhas = leituras
       .map((l) =>
         [
           new Date(l.lido_em).toLocaleString('pt-BR'),
           l.temp_interna,
+          l.umidade_interna ?? '',
           l.temp_externa ?? '',
           l.umidade_externa ?? '',
           l.porta_aberta ? 'SIM' : 'NAO',
