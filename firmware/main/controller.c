@@ -77,12 +77,6 @@ void controller_task(void *pvParameters)
     bool mc38a_open = false;
     bool ldr_light = false;
 
-    QueueHandle_t sensors_queue = (QueueHandle_t)pvParameters;
-    if (sensors_queue == NULL) {
-        ESP_LOGE(TAG, "QueueHandle_t inválido!");
-        vTaskDelete(NULL);
-    }
-
     // Força envio do estado inicial na primeira iteração
     system_state_t last_state = SYS_STATE_OFF;
     ESP_LOGI(TAG, "Controller iniciado. Faixa permitida: %d °C até %d °C", CONFIG_MIN_TEMP, CONFIG_MAX_TEMP);
