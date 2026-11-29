@@ -107,11 +107,14 @@ void ldr_task(void *pvParameters)
             // Na primeira leitura (-1), decide diretamente pelo THRESHOLD
             // Para ir para CLARO (1), precisa passar de THRESHOLD + HYSTERESIS
             // Para voltar a ESCURO (0), precisa cair abaixo de THRESHOLD - HYSTERESIS
+            const int hysteresis = (CONFIG_LDR_HYSTERESIS_RAW < CONFIG_LDR_THRESHOLD_RAW)
+                                       ? CONFIG_LDR_HYSTERESIS_RAW
+                                       : CONFIG_LDR_THRESHOLD_RAW;
             if (last_state == -1) {
                 new_state = (raw_value >= CONFIG_LDR_THRESHOLD_RAW) ? 1 : 0;
-            } else if (last_state == 0 && raw_value >= (CONFIG_LDR_THRESHOLD_RAW + CONFIG_LDR_HYSTERESIS_RAW)) {
+            } else if (last_state == 0 && raw_value >= (CONFIG_LDR_THRESHOLD_RAW + hysteresis)) {
                 new_state = 1;
-            } else if (last_state == 1 && raw_value <= (CONFIG_LDR_THRESHOLD_RAW - CONFIG_LDR_HYSTERESIS_RAW)) {
+            } else if (last_state == 1 && raw_value <= (CONFIG_LDR_THRESHOLD_RAW - hysteresis)) {
                 new_state = 0;
             }
 

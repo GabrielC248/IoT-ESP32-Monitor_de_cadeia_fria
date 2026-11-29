@@ -1,4 +1,10 @@
+#pragma once
+
+#include <stdbool.h>
+
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
 
 // Definições das flags das notificações enviadas pelos sensores para o controller
 #define NOTIFY_LDR_LIGHT    (1U << 0) // LDR detectou luz (possível tampa aberta)

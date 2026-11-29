@@ -137,7 +137,11 @@ void controller_task(void *pvParameters)
         // Notifica os atuadores apenas quando o estado muda
         if (next_state != last_state) {
             last_state = next_state;
-            ESP_LOGI(TAG, "Estado do sistema -> %s (Temp = %.2f °C, Tampa = %s)", state_name(next_state), temp_avg, lid_open ? "ABERTA" : "FECHADA");
+            if (temp_ok) {
+                ESP_LOGI(TAG, "Estado do sistema -> %s (Temp = %.2f °C, Tampa = %s)", state_name(next_state), temp_avg, lid_open ? "ABERTA" : "FECHADA");
+            } else {
+                ESP_LOGI(TAG, "Estado do sistema -> %s (Temp = --, Tampa = %s)", state_name(next_state), lid_open ? "ABERTA" : "FECHADA");
+            }
             xTaskNotify(params->led_rgb_handle, (uint32_t)next_state, eSetValueWithOverwrite);
         }
     }

@@ -85,38 +85,48 @@ static void led_rgb_set_color(uint8_t r, uint8_t g, uint8_t b)
 // Aplica a cor correspondente ao estado do sistema e retorna o tempo até o próximo passo
 static TickType_t led_rgb_apply_state(system_state_t state, bool blink_on)
 {
-    if (!blink_on) {
-        led_rgb_set_color(0, 0, 0);
-    }
+    uint8_t r = 0;
+    uint8_t g = 0;
+    uint8_t b = 0;
+    TickType_t wait = portMAX_DELAY;
+
     switch (state) {
         case SYS_STATE_NORMAL:
-            led_rgb_set_color(0, 255, 0); // Verde fixo
-            return portMAX_DELAY;
+            g = 255; // Verde fixo
+            break;
         case SYS_STATE_LID_OPEN:
-            if (blink_on) {
-                led_rgb_set_color(255, 64, 0); // Amarelo piscando lento
-            }
-            return pdMS_TO_TICKS(500);
+            r = 255;
+            g = 64; // Amarelo piscando lento
+            wait = pdMS_TO_TICKS(500);
+            break;
         case SYS_STATE_CRITICAL_TEMPERATURE:
-            if (blink_on) {
-                led_rgb_set_color(255, 0, 0); // Vermelho piscando rápido
-            }
-            return pdMS_TO_TICKS(150);
+            r = 255; // Vermelho piscando rápido
+            wait = pdMS_TO_TICKS(150);
+            break;
         case SYS_STATE_SENSOR_ERROR:
-            if (blink_on) {
-                led_rgb_set_color(255, 0, 255); // Magenta piscando
-            }
-            return pdMS_TO_TICKS(300);
+            r = 255;
+            b = 255; // Magenta piscando
+            wait = pdMS_TO_TICKS(300);
+            break;
         case SYS_STATE_OFF:
         default:
-            led_rgb_set_color(0, 0, 0);
-            return portMAX_DELAY;
+            break;
     }
+
+    if (!blink_on) {
+        r = 0;
+        g = 0;
+        b = 0;
+    }
+    led_rgb_set_color(r, g, b);
+    return wait;
 }
 
 // Task do LED RGB que recebe notificações da controller_task e atualiza a cor do LED
 void led_rgb_task(void *pvParameters)
 {
+    (void)pvParameters;
+
     ESP_LOGI(TAG, "Iniciando LED RGB (R:%d G:%d B:%d)...", CONFIG_LED_RGB_R_GPIO, CONFIG_LED_RGB_G_GPIO, CONFIG_LED_RGB_B_GPIO);
     if (led_rgb_init() != ESP_OK) {
         ESP_LOGE(TAG, "Erro ao inicializar LED RGB");

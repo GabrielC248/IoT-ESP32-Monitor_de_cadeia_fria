@@ -3,6 +3,7 @@
 #include "esp_attr.h"
 
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "driver/gpio.h"
 
 #include "mc38a.h"
@@ -16,10 +17,12 @@ static TaskHandle_t mc38a_task_handle = NULL;
 // Função chamada pela interrupção do MC-38A
 static void IRAM_ATTR mc38a_isr_handler(void *arg)
 {
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
     gpio_intr_disable(CONFIG_MC38A_GPIO);
     if (mc38a_task_handle != NULL) {
-        vTaskNotifyGiveFromISR(mc38a_task_handle, NULL);
+        vTaskNotifyGiveFromISR(mc38a_task_handle, &xHigherPriorityTaskWoken);
     }
+    portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
 }
 
 static esp_err_t mc38a_init(void)

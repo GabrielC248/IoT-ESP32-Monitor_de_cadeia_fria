@@ -62,16 +62,19 @@ static esp_err_t aht10_init(void)
     uint8_t status = 0;
     uint8_t status_cmd = 0x71;
     ret = i2c_master_transmit_receive(aht10_dev_handle, &status_cmd, 1, &status, 1, pdMS_TO_TICKS(100));
-    if (ret == ESP_OK && !(status & 0x08)) {
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao ler o byte de status do AHT10: %s", esp_err_to_name(ret));
+        return ret;
+    }
+    if (!(status & 0x08)) {
         uint8_t init_cmd[3] = {0xE1, 0x08, 0x00};
         ret = i2c_master_transmit(aht10_dev_handle, init_cmd, sizeof(init_cmd), pdMS_TO_TICKS(100));
         if (ret != ESP_OK) {
             ESP_LOGW(TAG, "Aviso ao tentar calibrar AHT10: %s", esp_err_to_name(ret));
         }
-        vTaskDelay(pdMS_TO_TICKS(10));
     }
 
-    // Aguarda 10 ms após a calibração
+    // Aguarda 10 ms após a verificação do status
     vTaskDelay(pdMS_TO_TICKS(10));
 
     return ESP_OK;
