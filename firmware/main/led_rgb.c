@@ -50,7 +50,6 @@ static esp_err_t led_rgb_init(void)
             .gpio_num = channels[i].gpio,
             .speed_mode = LEDC_MODE,
             .channel = channels[i].channel,
-            .intr_type = LEDC_INTR_DISABLE,
             .timer_sel = LEDC_TIMER,
             .duty = 0,
             .hpoint = 0,
