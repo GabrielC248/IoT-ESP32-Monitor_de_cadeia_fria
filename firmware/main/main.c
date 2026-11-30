@@ -13,6 +13,7 @@
 #include "http-client.h"
 
 static const char *TAG = "app_main";
+QueueHandle_t http_queue;
 
 void app_main(void)
 {
@@ -22,6 +23,15 @@ void app_main(void)
         return;
     }
 
+    //fila para dados do post
+    http_queue = xQueueCreate(10, sizeof(http_posting_t));
+    if (http_queue == NULL) {
+        ESP_LOGE(TAG, "Falha ao criar sensor_queue");
+        return;
+    }
+
+
+
     TaskHandle_t controller_handle = NULL;
     xTaskCreate(controller_task, "controller_task", 3072, (void *)sensor_queue, 5, &controller_handle);
 
@@ -29,6 +39,6 @@ void app_main(void)
     xTaskCreate(aht20_task, "aht20_task", 3072, (void *)sensor_queue, 5, NULL);
     xTaskCreate(ldr_task,   "ldr_task",   2560, (void *)controller_handle, 4, NULL);
     xTaskCreate(mc38a_task, "mc38a_task", 2560, (void *)controller_handle, 6, NULL);
-    xTaskCreate(wifi_task, "wifi_task", 4056, NULL, 3, NULL);
-    xTaskCreate(http_task, "http_task", 2560, NULL, 3, NULL);
+    xTaskCreate(wifi_task, "wifi_task", 4056, NULL, 5, NULL);
+    xTaskCreate(http_task, "http_task", 2560, NULL, 5, NULL);
 }

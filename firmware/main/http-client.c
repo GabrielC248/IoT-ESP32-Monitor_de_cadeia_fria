@@ -2,6 +2,10 @@
 #include "esp_log.h"
 #include "sdkconfig.h"
 #include "wifi.h"
+#include "types.h"
+
+//incluir sdkconfig para a chave da api
+
 
 char resposta[256] = {0};
 
@@ -46,7 +50,8 @@ esp_err_t http_post_with_url(char *url, char *dados){
     // const char *post_data = "{\"field1\":\"value1\"}";
     esp_http_client_set_url(cliente, url);
     esp_http_client_set_method(cliente, HTTP_METHOD_POST);
-    esp_http_client_set_header(cliente, "Content-Type", "aplication/json");
+    esp_http_client_set_header(cliente, "Content-Type:", "aplication/json");
+    esp_http_client_set_header(cliente, "x-api-key:", CONFIG_API_KEY); //substituir por variável do menu
     esp_http_client_set_post_field(cliente, dados, strlen(dados));
     ESP_LOGI(TAGH, "Dados a serem envidados: /n %s", dados);
     esp_err_t err = esp_http_client_perform(cliente);
@@ -69,18 +74,26 @@ esp_err_t http_post_with_url(char *url, char *dados){
 
 void http_task(void *pvParameters){
 
-
-    
+    http_posting_t reading;
 
     while(true){
     
-        //pegar dados do queue e formatar
         if (wifi_wait_connection()==ESP_OK) {
-            // http_post_with_url();
+
+            if (xQueueReceive(http_queue, &reading, pdMS_TO_TICKS(50)) == pdTRUE) {
+                    ESP_LOGI(TAGH,
+                             "Leitura recebida: T interna=%.2f, T externa=%.2f, umidade externa=%.2f",
+                             reading.temp_interna,
+                             reading.temp_externa,
+                             reading.umidade_externa);
+                    http_get_with_url(CONFIG_HTTP_SERVER_URL, reading);
+            }else{
+                ESP_LOGI(TAGH, "Sem dados na fila");
+            };
             ESP_LOGI(TAGH, "enviando post");
         };
-        //delay
-        vTaskDelay(pdMS_TO_TICKS(10000));
+
+        vTaskDelay(pdMS_TO_TICKS(1000));
     };
     
     

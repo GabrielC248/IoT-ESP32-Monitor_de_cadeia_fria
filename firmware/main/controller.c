@@ -18,6 +18,17 @@ static const char *sensor_name(sensor_id_t id)
 
 void controller_task(void *pvParameters)
 {
+
+    //variável para dados a serem enviados ao post
+    http_posting_t http_posting;
+    http_posting.temp_interna=12;
+    http_posting.temp_externa=13;
+    http_posting.porta_aberta = true;
+    http_posting.luz_interna = "claro";
+    http_posting.alarme_local = true;
+    
+    // float umidade1, umidade2;
+
     QueueHandle_t sensors_queue = (QueueHandle_t)pvParameters;
     if (sensors_queue == NULL) {
         ESP_LOGE(TAG, "QueueHandle_t inválido!");
@@ -32,14 +43,24 @@ void controller_task(void *pvParameters)
         // Aguarda até 50 ms por uma leitura na fila de temperatura e umidade
         if (xQueueReceive(sensors_queue, &reading, pdMS_TO_TICKS(50)) == pdTRUE) {
             if (reading.valid) {
-                ESP_LOGI(TAG, "[%s] Temp: %.2f C | Umidade: %.2f %%",
-                         sensor_name(reading.sensor_id),
-                         reading.temperature,
-                         reading.humidity);
+                // ESP_LOGI(TAG, "[%s] Temp: %.2f C | Umidade: %.2f %%",
+                //          sensor_name(reading.sensor_id),
+                //          reading.temperature,
+                //          reading.humidity);
+                
+                //verifico o id do sensor para salvar navariável correta
+                // if(reading.sendor_id == SENSOR_AHT10){
+                //     http_posting.temp_interna=reading.temperature;
+                //     umidade1 = reading.humidity;
+                // }else{
+                //     http_posting.temp_externa = reading.temperature;
+                //     umidade2 = reading.humidity; 
+                // };
             } else {
-                ESP_LOGW(TAG, "[%s] Leitura inválida recebida",
-                         sensor_name(reading.sensor_id));
+                // ESP_LOGW(TAG, "[%s] Leitura inválida recebida",
+                //          sensor_name(reading.sensor_id));
             }
+
         }
 
         // Verifica se chegou alguma Task Notification
@@ -47,6 +68,7 @@ void controller_task(void *pvParameters)
         if (xTaskNotifyWait(0x00, ULONG_MAX, &notify_bits, 0) == pdTRUE) {
             if (notify_bits & NOTIFY_LDR_LIGHT) {
                 ESP_LOGW(TAG, "[LDR] Luz detectada! Possível tampa ABERTA!");
+                
             }
             if (notify_bits & NOTIFY_LDR_DARK) {
                 ESP_LOGI(TAG, "[LDR] Ambiente escuro! Tampa FECHADA!");
@@ -57,6 +79,10 @@ void controller_task(void *pvParameters)
             if (notify_bits & NOTIFY_MC38A_CLOSED) {
                 ESP_LOGI(TAG, "[MC-38A] Contato magnético FECHADO! Tampa FECHADA!");
             }
+        }
+
+        if (xQueueSend(http_queue, &http_posting, pdMS_TO_TICKS(50)) != pdTRUE) {
+            ESP_LOGW(TAG, "dados não enviados para post");
         }
     }
 }

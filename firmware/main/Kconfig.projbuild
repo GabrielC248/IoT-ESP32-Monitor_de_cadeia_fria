@@ -182,4 +182,10 @@ menu "Cold Chain Monitor Configuration"
 
     endmenu
 
+    menu API-KEY
+        config API_KEY
+        string "KEY do equipamento"
+        default ""
+    endmenu
+
 endmenu
