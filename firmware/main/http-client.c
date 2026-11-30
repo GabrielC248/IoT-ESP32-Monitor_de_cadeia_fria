@@ -81,12 +81,38 @@ void http_task(void *pvParameters){
         if (wifi_wait_connection()==ESP_OK) {
 
             if (xQueueReceive(http_queue, &reading, pdMS_TO_TICKS(50)) == pdTRUE) {
+                
+                char payload[256];
+                    int payload_length;
+
                     ESP_LOGI(TAGH,
                              "Leitura recebida: T interna=%.2f, T externa=%.2f, umidade externa=%.2f",
                              reading.temp_interna,
                              reading.temp_externa,
                              reading.umidade_externa);
-                    http_get_with_url(CONFIG_HTTP_SERVER_URL, reading);
+
+                    if (reading.luz_interna == NULL) {
+                        ESP_LOGE(TAGH, "Leitura sem valor para luz_interna");
+                    } else {
+                        payload_length = snprintf(
+                            payload, sizeof(payload),
+                            "{\"temp_interna\":%.2f,\"temp_externa\":%.2f,"
+                            "\"umidade_externa\":%.2f,\"porta_aberta\":%s,"
+                            "\"luz_interna\":\"%s\",\"alarme_local\":%s}",
+                            reading.temp_interna,
+                            reading.temp_externa,
+                            reading.umidade_externa,
+                            reading.porta_aberta ? "true" : "false",
+                            reading.luz_interna,
+                            reading.alarme_local ? "true" : "false");
+
+                        if (payload_length < 0 || payload_length >= sizeof(payload)) {
+                            ESP_LOGE(TAGH, "Leitura muito grande para o payload HTTP");
+                        } else {
+                            http_post_with_url(CONFIG_HTTP_SERVER_URL, payload);
+                        }
+                    }
+
             }else{
                 ESP_LOGI(TAGH, "Sem dados na fila");
             };
