@@ -23,8 +23,9 @@ typedef struct{
     float temp_interna;
     float  temp_externa;
     float  umidade_externa;
+    float  umidade_interna;
     bool  porta_aberta;
-    char *luz_interna;
+    int luz_interna;
     bool  alarme_local;
 }http_posting_t;
 

@@ -101,18 +101,18 @@ void http_task(void *pvParameters){
                     char payload[256];
                     int payload_length;
 
-                    if (reading.luz_interna == NULL) {
-                        ESP_LOGE(TAGH, "Leitura sem valor para luz_interna");
-                    } else {
+                    // if (reading.luz_interna == 0) {
+                    //     ESP_LOGE(TAGH, "Leitura sem valor para luz_interna");
+                    // } else {
                         payload_length = snprintf(
                             payload, sizeof(payload),
                             "{\"temp_interna\":%.2f,\"temp_externa\":%.2f,"
                             "\"umidade_interna\":%.2f,\"umidade_externa\":%.2f,"
-                            "\"porta_aberta\":%s,\"luz_interna\":\"%s\","
+                            "\"porta_aberta\":%s,\"luz_interna\":\"%d\","
                             "\"alarme_local\":%s}",
                             reading.temp_interna,
                             reading.temp_externa,
-                            24.5,
+                            reading.umidade_interna,
                             reading.umidade_externa,
                             reading.porta_aberta ? "true" : "false",
                             reading.luz_interna,
@@ -125,7 +125,7 @@ void http_task(void *pvParameters){
                             ESP_LOGI(TAGH, "URL configurada: %s", CONFIG_HTTP_SERVER_URL);
                             http_post_with_url(CONFIG_HTTP_SERVER_URL, payload);
                         }
-                    }
+                    // }
 
                              // http_post_with_url(CONFIG_HTTP_SERVER_URL, reading);
             }else{

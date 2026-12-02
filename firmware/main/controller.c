@@ -21,11 +21,13 @@ void controller_task(void *pvParameters)
 
     //variável para dados a serem enviados ao post
     http_posting_t http_posting;
-    http_posting.temp_interna=12;
+    http_posting.temp_interna=2;
     http_posting.temp_externa=13;
-    http_posting.porta_aberta = true;
-    http_posting.luz_interna = "claro";
+    http_posting.porta_aberta = false;
+    http_posting.luz_interna = 750;
     http_posting.alarme_local = true;
+    http_posting.umidade_externa = 24;
+    http_posting.umidade_interna=23;
     
     // float umidade1, umidade2;
 
@@ -43,10 +45,10 @@ void controller_task(void *pvParameters)
         // Aguarda até 50 ms por uma leitura na fila de temperatura e umidade
         if (xQueueReceive(sensors_queue, &reading, pdMS_TO_TICKS(50)) == pdTRUE) {
             if (reading.valid) {
-                // ESP_LOGI(TAG, "[%s] Temp: %.2f C | Umidade: %.2f %%",
-                //          sensor_name(reading.sensor_id),
-                //          reading.temperature,
-                //          reading.humidity);
+                ESP_LOGI(TAG, "[%s] Temp: %.2f C | Umidade: %.2f %%",
+                         sensor_name(reading.sensor_id),
+                         reading.temperature,
+                         reading.humidity);
                 
                 //verifico o id do sensor para salvar navariável correta
                 // if(reading.sendor_id == SENSOR_AHT10){
@@ -57,8 +59,8 @@ void controller_task(void *pvParameters)
                 //     umidade2 = reading.humidity; 
                 // };
             } else {
-                // ESP_LOGW(TAG, "[%s] Leitura inválida recebida",
-                //          sensor_name(reading.sensor_id));
+                ESP_LOGW(TAG, "[%s] Leitura inválida recebida",
+                         sensor_name(reading.sensor_id));
             }
 
         }
