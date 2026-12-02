@@ -138,7 +138,8 @@ void http_task(void *pvParameters){
             // ESP_LOGI(TAGH, "enviando post");
         };
 
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        //verifica com frequência se tem post para pegar os eventos
+        vTaskDelay(pdMS_TO_TICKS(50));
     };
     
 

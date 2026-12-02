@@ -205,6 +205,8 @@ menu "Cold Chain Monitor Configuration"
         config API_KEY
         string "KEY do equipamento"
         default "chave-caixa-01"
+    endmenu
+
     menu "LED RGB Configuration"
 
         config LED_RGB_R_GPIO

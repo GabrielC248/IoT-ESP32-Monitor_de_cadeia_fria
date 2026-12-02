@@ -6,6 +6,9 @@
 #include "controller.h"
 #include "types.h"
 
+//intervalo de 5 minutos para envio periódico
+#define INTERVALO_POST pdMS_TO_TICKS(1 * 60 * 1000)  //1minuto
+
 static const char *TAG = "controller_task";
 
 // Função para obter o nome do sensor a partir do sensor_id_t
@@ -64,13 +67,14 @@ void controller_task(void *pvParameters)
 
     //variável para dados a serem enviados ao post
     http_posting_t http_posting;
-    http_posting.temp_interna=2;
-    http_posting.temp_externa=13;
-    http_posting.porta_aberta = false;
-    http_posting.luz_interna = 750;
-    http_posting.alarme_local = true;
-    http_posting.umidade_externa = 24;
-    http_posting.umidade_interna=23;
+    // http_posting.temp_interna=2;
+    // http_posting.temp_externa=13;
+    // http_posting.porta_aberta = false;
+    // http_posting.luz_interna = 750;
+    // http_posting.alarme_local = true;
+    // http_posting.umidade_externa = 24;
+    // http_posting.umidade_interna=23;
+    
     
     // float umidade1, umidade2;
     // Ativa o log de DEBUG só para o controller_task
@@ -85,9 +89,18 @@ void controller_task(void *pvParameters)
     sensor_reading_t last_aht10 = {.sensor_id = SENSOR_AHT10, .valid = false};
     sensor_reading_t last_aht20 = {.sensor_id = SENSOR_AHT20, .valid = false};
     bool got_any_temp_msg = false;
+    //salva dados default
+    http_posting.temp_interna=6;
+    http_posting.temp_externa=6;
+    http_posting.umidade_externa = 10;
+    http_posting.umidade_interna= 10;
 
     bool mc38a_open = false;
     bool ldr_light = false;
+
+    http_posting.luz_interna = 750; //claro >500 no back
+    http_posting.porta_aberta = false; //porta inicialmente fechada
+    http_posting.alarme_local = false; //alarme inicialmente desligado
 
     QueueHandle_t sensors_queue = (QueueHandle_t)pvParameters;
     if (sensors_queue == NULL) {
@@ -101,9 +114,12 @@ void controller_task(void *pvParameters)
 
     sensor_reading_t reading;
     uint32_t notify_bits = 0;
+    TickType_t ultimo_envio = xTaskGetTickCount();
+    TickType_t agora = xTaskGetTickCount();
 
     while (1) {
         // Lê a fila de temperatura/umidade com timeout de 50 ms
+
         if (xQueueReceive(params->sensor_queue, &reading, pdMS_TO_TICKS(50)) == pdTRUE) {
             got_any_temp_msg = true;
             if (reading.sensor_id == SENSOR_AHT10) {
@@ -113,34 +129,64 @@ void controller_task(void *pvParameters)
             }
             if (reading.valid) {
                 ESP_LOGD(TAG, "[%s] Temp: %.2f °C | Umidade: %.2f %%", sensor_name(reading.sensor_id), reading.temperature, reading.humidity);
+                
             } else {
                 ESP_LOGW(TAG, "[%s] Leitura inválida recebida", sensor_name(reading.sensor_id));
             }
-
+            
         }
+
+        if (last_aht10.valid) {
+            http_posting.temp_interna = last_aht10.temperature;
+            http_posting.umidade_interna = last_aht10.humidity;
+        }
+
+        if (last_aht20.valid) {
+            http_posting.temp_externa = last_aht20.temperature;
+            http_posting.umidade_externa = last_aht20.humidity;
+        }
+                
 
         // Verifica notificações do MC-38A e LDR
         if (xTaskNotifyWait(0x00, ULONG_MAX, &notify_bits, 0) == pdTRUE) {
             if (notify_bits & NOTIFY_LDR_LIGHT) {
                 ldr_light = true;
                 ESP_LOGD(TAG, "[LDR] Luz detectada (CLARO)");
+                http_posting.luz_interna = 750;
             }
             if (notify_bits & NOTIFY_LDR_DARK) {
                 ldr_light = false;
                 ESP_LOGD(TAG, "[LDR] Ambiente escuro (ESCURO)");
+                http_posting.luz_interna = 200;
             }
             if (notify_bits & NOTIFY_MC38A_OPEN) {
                 mc38a_open = true;
                 ESP_LOGD(TAG, "[MC-38A] Contato magnético ABERTO");
+                http_posting.porta_aberta = true;
+                http_posting.alarme_local = true;
             }
             if (notify_bits & NOTIFY_MC38A_CLOSED) {
                 mc38a_open = false;
                 ESP_LOGD(TAG, "[MC-38A] Contato magnético FECHADO");
+                http_posting.porta_aberta = false;
+                http_posting.alarme_local = false;
+            }
+
+            // http_posting.temp_interna = last_aht10.temperature;
+            // http_posting.umidade_interna = last_aht10.humidity;               //SALVA LEITURAS DE TEMPERATURA
+        
+            // http_posting.temp_externa = last_aht20.temperature;
+            // http_posting.umidade_externa = last_aht10.humidity;
+            
+
+            if (xQueueSend(http_queue, &http_posting, pdMS_TO_TICKS(50)) != pdTRUE) {
+                ESP_LOGW(TAG, "dados do notify não enviados para post");
             }
         }
 
-        if (xQueueSend(http_queue, &http_posting, pdMS_TO_TICKS(50)) != pdTRUE) {
-            ESP_LOGW(TAG, "dados não enviados para post");
+        // if (xQueueSend(http_queue, &http_posting, pdMS_TO_TICKS(50)) != pdTRUE) {
+        //     ESP_LOGW(TAG, "dados não enviados para post");
+        // }
         // Avalia o estado atual do sistema
         float temp_avg = 0.0f;
         bool temp_ok = effective_temperature(&last_aht10, &last_aht20, &temp_avg);
@@ -160,6 +206,26 @@ void controller_task(void *pvParameters)
             last_state = next_state;
             ESP_LOGI(TAG, "Estado do sistema -> %s (Temp = %.2f °C, Tampa = %s)", state_name(next_state), temp_avg, lid_open ? "ABERTA" : "FECHADA");
             xTaskNotify(params->led_rgb_handle, (uint32_t)next_state, eSetValueWithOverwrite);
+
+            //enviar um post aqui
+            if (xQueueSend(http_queue, &http_posting, pdMS_TO_TICKS(50)) != pdTRUE) {
+                ESP_LOGW(TAG, "dados do notify não enviados para post");
+            }
+
         }
+
+        agora = xTaskGetTickCount();
+        //envio periódico de http a cada 5 minutos
+        if ((agora - ultimo_envio) >= INTERVALO_POST) {
+
+            if (xQueueSend(http_queue, &http_posting, pdMS_TO_TICKS(50)) == pdTRUE) {
+                ESP_LOGI(TAG, "Leitura enviada para fila HTTP");
+
+                ultimo_envio = agora;
+            } else {
+                ESP_LOGW(TAG, "Fila HTTP cheia. Tentando novamente depois.");
+            }
+        }
+
     }
 }
