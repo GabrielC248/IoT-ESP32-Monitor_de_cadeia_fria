@@ -25,11 +25,60 @@ static int8_t tentativas_con = 0;
 static int8_t ssid_testadas = 0;
 
 
+esp_err_t wifi_scan(const char *target_ssid)
+{
+    wifi_ap_record_t ap_records[20];
+    uint16_t ap_count = 20;
+
+    // Inicia a varredura e aguarda sua conclusão
+    esp_err_t err = esp_wifi_scan_start(NULL, true);
+
+    if (err != ESP_OK) {
+        ESP_LOGE(TAGW, "Falha no scan: %s", esp_err_to_name(err));
+        return err;
+    };
+
+    // Recupera os resultados
+    err = esp_wifi_scan_get_ap_records(&ap_count, ap_records);
+
+    if (err != ESP_OK) {
+        ESP_LOGE(TAGW, "Falha ao obter APs: %s", esp_err_to_name(err));
+        return err;
+    };
+
+    ESP_LOGI(TAGW, "Redes encontradas: %u", ap_count);
+
+    bool found = false;
+
+    for (int i = 0; i < ap_count; i++) {
+
+        ESP_LOGI(TAGW, "SSID: %s | RSSI: %d dBm",
+                 (char *)ap_records[i].ssid,
+                 ap_records[i].rssi);
+
+        if (strcmp((char *)ap_records[i].ssid, target_ssid) == 0) {
+            found = true;
+            ESP_LOGI(TAGW, "Rede desejada encontrada!");
+        };
+    };
+
+    if (!found) {
+        ESP_LOGE(TAGW, "SSID desejado não encontrado!");
+        return ESP_ERR_WIFI_SSID;
+    };
+
+    return ESP_OK;
+};
+
+
+
 void wifi_task(void *pvParameters){
 
     if(wifi_init()==ESP_OK){
         ESP_LOGI(TAGW, "Driver wi-fi foi iniciado");
     }
+
+    wifi_scan(SSID_SALVAS[0]);
 
     if (wifi_connect(SSID_SALVAS[0], SENHAS_SALVAS[0])!=ESP_OK){
         ESP_LOGE(TAGW, "Falha ao conectada a uma rede.");
@@ -59,11 +108,12 @@ static void c_event_handler(void *arg, esp_event_base_t event_base, int32_t even
             esp_wifi_set_config(WIFI_IF_STA, &conf);
             ssid_testadas++;
         }else{
+            ESP_LOGI(TAGW, "Falha ao conectar ao wifi");
             xEventGroupSetBits(c_wifi_event_group, WIFI_FAIL_BIT);  //para testar na hora do post se tem conexão ou não
         };
     }else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP){
         ip_event_got_ip_t* event = (ip_event_got_ip_t*) event_data;
-        ESP_LOGI(TAGW, "got ip:" IPSTR, IP2STR(&event->ip_info.ip));
+        ESP_LOGI(TAGW, "GOT IP:" IPSTR, IP2STR(&event->ip_info.ip));
         tentativas_con = 0;
         xEventGroupSetBits(c_wifi_event_group, WIFI_CONNECTED_BIT);
         ssid_testadas = 0;
@@ -240,3 +290,4 @@ esp_err_t wifi_wait_connection(void){
     return ESP_FAIL;
 
 };
+
