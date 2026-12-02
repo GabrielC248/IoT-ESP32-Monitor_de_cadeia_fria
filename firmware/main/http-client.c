@@ -69,6 +69,7 @@ esp_err_t http_post_with_url(char *url, char *dados){
     ESP_LOG_BUFFER_HEX(TAGH, resposta, strlen(resposta));
 
     // esp_http_client_set_post_field(cliente, NULL, 0);
+    esp_http_client_close(cliente);
 
     return ESP_OK;
 };
@@ -139,7 +140,7 @@ void http_task(void *pvParameters){
         };
 
         //verifica com frequência se tem post para pegar os eventos
-        vTaskDelay(pdMS_TO_TICKS(50));
+        vTaskDelay(pdMS_TO_TICKS(100));
     };
     
 
