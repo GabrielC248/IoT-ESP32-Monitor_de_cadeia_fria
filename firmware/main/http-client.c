@@ -92,8 +92,8 @@ void http_task(void *pvParameters){
 
             if (xQueueReceive(http_queue, &reading, pdMS_TO_TICKS(50)) == pdTRUE) {
                 
-                char payload[256];
-                    int payload_length;
+                // char payload[256];
+                //     int payload_length;
 
                     ESP_LOGI(TAGH,
                              "Leitura recebida: T interna=%.2f, T externa=%.2f, umidade externa=%.2f",
