@@ -174,7 +174,8 @@ menu "Cold Chain Monitor Configuration"
 
     config HTTP_SERVER_URL
         string "URL do servidor HTTP"
-        default "http://192.168.0.43:3000/api/telemetria"
+        default "http://192.168.0.43:3000/api/leituras"
+        # default "https://postman-echo.com/post"
 
     config HTTP_TIMEOUT
         int "Timeout da requisicao (ms)"
