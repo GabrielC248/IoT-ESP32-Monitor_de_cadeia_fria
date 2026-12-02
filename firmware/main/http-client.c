@@ -91,6 +91,10 @@ void http_task(void *pvParameters){
         if (wifi_wait_connection()==ESP_OK) {
 
             if (xQueueReceive(http_queue, &reading, pdMS_TO_TICKS(50)) == pdTRUE) {
+                
+                char payload[256];
+                    int payload_length;
+
                     ESP_LOGI(TAGH,
                              "Leitura recebida: T interna=%.2f, T externa=%.2f, umidade externa=%.2f",
                              reading.temp_interna,
