@@ -94,6 +94,7 @@ export function useMonitorData({ isAuthenticated, pausarSyncConfig = false, onUn
     dispositivo: statusData?.dispositivo || null,
     ultimaLeitura,
     statusAtual: statusData?.status || 'CONFORME',
+    luzThreshold: statusData?.luzThreshold ?? 800,
     leituras,
     eventosPorta,
     excursoes,

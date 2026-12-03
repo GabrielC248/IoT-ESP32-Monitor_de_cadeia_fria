@@ -2,10 +2,10 @@
   PASTA: src/pages/
   ARQUIVO: Relatorios.jsx
   O QUE FAZ: Tela de histórico de excursões térmicas com filtro por período
-  e botão para baixar o relatório completo em CSV.
+  (aplicado tanto na tabela quanto na exportação CSV).
 */
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import api from '../services/api';
 import { formatarDataHora } from '../utils/format';
 import { EmptyState } from '../components/feedback/EmptyState';
@@ -16,8 +16,24 @@ export function Relatorios({ excursoes }) {
   const [filtroFim, setFiltroFim] = useState('');
   const [erroExportacao, setErroExportacao] = useState('');
 
+  const excursoesFiltradas = useMemo(() => {
+    const inicioMs = filtroInicio ? new Date(filtroInicio).getTime() : null;
+    const fimMs = filtroFim ? new Date(filtroFim).getTime() : null;
+
+    return excursoes.filter((ex) => {
+      const exMs = new Date(ex.inicio).getTime();
+      if (inicioMs !== null && !Number.isNaN(inicioMs) && exMs < inicioMs) return false;
+      if (fimMs !== null && !Number.isNaN(fimMs) && exMs > fimMs) return false;
+      return true;
+    });
+  }, [excursoes, filtroInicio, filtroFim]);
+
   async function exportarCSV() {
     setErroExportacao('');
+    if (filtroInicio && filtroFim && new Date(filtroInicio) > new Date(filtroFim)) {
+      setErroExportacao('A data inicial não pode ser posterior à data final.');
+      return;
+    }
     try {
       const params = new URLSearchParams();
       if (filtroInicio) params.append('inicio', new Date(filtroInicio).toISOString());
@@ -45,13 +61,28 @@ export function Relatorios({ excursoes }) {
         <div>
           <div className="section-title">Histórico de excursões e exportação</div>
           <div className="section-sub">
-            Filtre o período desejado para gerar o relatório em CSV.
+            Filtre o período desejado para consultar as excursões e gerar o relatório em CSV.
           </div>
         </div>
-        <button type="button" className="primary-btn" onClick={exportarCSV}>
-          <Icon.Download size={15} />
-          Exportar CSV
-        </button>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          {(filtroInicio || filtroFim) && (
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => {
+                setFiltroInicio('');
+                setFiltroFim('');
+                setErroExportacao('');
+              }}
+            >
+              Limpar filtro
+            </button>
+          )}
+          <button type="button" className="primary-btn" onClick={exportarCSV}>
+            <Icon.Download size={15} />
+            Exportar CSV
+          </button>
+        </div>
       </div>
 
       {erroExportacao && (
@@ -83,8 +114,8 @@ export function Relatorios({ excursoes }) {
         </div>
       </div>
 
-      {excursoes.length === 0 ? (
-        <EmptyState message="Nenhuma excursão registrada no período." />
+      {excursoesFiltradas.length === 0 ? (
+        <EmptyState message="Nenhuma excursão registrada no período selecionado." />
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table className="clean-table">
@@ -99,13 +130,14 @@ export function Relatorios({ excursoes }) {
               </tr>
             </thead>
             <tbody>
-              {excursoes.map((ex) => (
+              {excursoesFiltradas.map((ex) => (
                 <tr key={ex.id}>
-                  <td style={{ fontWeight: 600 }}>{ex.tipo.replace('_', ' ')}</td>
+                  <td style={{ fontWeight: 600 }}>{ex.tipo.replaceAll('_', ' ')}</td>
                   <td className="mono">{formatarDataHora(ex.inicio)}</td>
                   <td className="mono">{ex.fim ? formatarDataHora(ex.fim) : '--'}</td>
                   <td className="mono">
-                    {ex.temp_min?.toFixed(1)} °C / {ex.temp_max?.toFixed(1)} °C
+                    {ex.temp_min != null ? `${Number(ex.temp_min).toFixed(1)} °C` : '--'} /{' '}
+                    {ex.temp_max != null ? `${Number(ex.temp_max).toFixed(1)} °C` : '--'}
                   </td>
                   <td className="mono">{ex.duracao_seg ?? 0}s</td>
                   <td>

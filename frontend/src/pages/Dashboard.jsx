@@ -2,7 +2,7 @@
   PASTA: src/pages/
   ARQUIVO: Dashboard.jsx
   O QUE FAZ: Tela principal didática e direta em duas colunas.
-  Esquerda: temperatura interna em destaque, faixa segura, sensores reais e quadro de estado/alertas.
+  Esquerda: temperatura interna em destaque, faixa segura, sensores internos reais e quadro de estado/alertas.
   Direita: gráfico de temperatura em tempo real e tabela simples de aberturas da porta.
 */
 
@@ -28,9 +28,23 @@ import { Skeleton } from '../components/feedback/Skeleton';
 import { EmptyState } from '../components/feedback/EmptyState';
 import { Icon } from '../components/Icons';
 
-function CustomTooltip({ active, payload, label }) {
+const ADC_MAX_12BIT = 4095;
+const OFFLINE_THRESHOLD_SEG = 120;
+
+function formatarTempoDecorrido(segundos) {
+  if (segundos == null) return '';
+  if (segundos < 60) return `há ${segundos}s`;
+  const min = Math.floor(segundos / 60);
+  if (min < 60) return `há ${min} min`;
+  const horas = Math.floor(min / 60);
+  return `há ${horas}h ${min % 60}min`;
+}
+
+function CustomTooltip({ active, payload, label, luzThreshold }) {
   if (!active || !payload || !payload.length) return null;
   const item = payload[0].payload;
+  const luzRaw = item.luz_interna != null ? Math.round(Number(item.luz_interna)) : null;
+  const luzClara = luzRaw !== null && luzRaw > luzThreshold;
   return (
     <div className="chart-tooltip">
       <div className="mono" style={{ color: 'var(--text-muted)', marginBottom: 2 }}>{label}</div>
@@ -43,7 +57,8 @@ function CustomTooltip({ active, payload, label }) {
         </div>
       )}
       <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>
-        Porta: {item.porta_aberta ? 'Aberta' : 'Fechada'} · Luz: {item.luz_interna > 500 ? 'Claro' : 'Escuro'}
+        Porta: {item.porta_aberta ? 'Aberta' : 'Fechada'}
+        {luzRaw !== null && ` · Luz: ${luzClara ? 'Claro' : 'Escuro'} (${luzRaw})`}
       </div>
     </div>
   );
@@ -53,10 +68,12 @@ export function Dashboard({
   dispositivo,
   ultimaLeitura,
   statusAtual,
+  luzThreshold = 800,
   leituras,
   eventosPorta,
   config,
-  carregando
+  carregando,
+  segundosDesdeUltima
 }) {
   const tempMin = dispositivo?.temp_min ?? config.temp_min ?? 2;
   const tempMax = dispositivo?.temp_max ?? config.temp_max ?? 8;
@@ -74,14 +91,18 @@ export function Dashboard({
     (ultimaLeitura.temp_interna > tempMax || ultimaLeitura.temp_interna < tempMin);
 
   const portaAbertaAgora = Boolean(ultimaLeitura?.porta_aberta);
-  const luzDetectadaAgora =
-    ultimaLeitura?.luz_interna != null && Number(ultimaLeitura.luz_interna) > 500;
+  const luzRawAtual =
+    ultimaLeitura?.luz_interna != null ? Math.round(Number(ultimaLeitura.luz_interna)) : null;
+  const luzDetectadaAgora = luzRawAtual !== null && luzRawAtual > luzThreshold;
   const luzPercentual =
-    ultimaLeitura?.luz_interna != null
-      ? Math.min(100, Math.max(0, Math.round((Number(ultimaLeitura.luz_interna) / 1023) * 100)))
+    luzRawAtual !== null
+      ? Math.min(100, Math.max(0, Math.round((luzRawAtual / ADC_MAX_12BIT) * 100)))
       : null;
 
-  const limiteAnomalia = Math.max(60, tempoMaxPorta);
+  const dispositivoOffline =
+    segundosDesdeUltima !== null && segundosDesdeUltima > OFFLINE_THRESHOLD_SEG;
+
+  const limiteAnomalia = tempoMaxPorta;
 
   return (
     <div className="dashboard-split">
@@ -101,7 +122,9 @@ export function Dashboard({
 
             <div
               className={`status-pill ${
-                statusAtual === 'EXCURSAO'
+                dispositivoOffline
+                  ? 'warn'
+                  : statusAtual === 'EXCURSAO'
                   ? 'alert'
                   : statusAtual === 'ATENCAO'
                   ? 'warn'
@@ -109,7 +132,9 @@ export function Dashboard({
               }`}
             >
               <span>
-                {statusAtual === 'EXCURSAO'
+                {dispositivoOffline
+                  ? `Sem sinal ${formatarTempoDecorrido(segundosDesdeUltima)}`
+                  : statusAtual === 'EXCURSAO'
                   ? `Crítico · fora da faixa de ${tempMin} °C a ${tempMax} °C`
                   : statusAtual === 'ATENCAO'
                   ? `Atenção · faixa ${tempMin} °C a ${tempMax} °C`
@@ -118,7 +143,9 @@ export function Dashboard({
             </div>
 
             <div style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 8 }} className="mono">
-              {ultimaLeitura ? `Última leitura: ${formatarHora(ultimaLeitura.lido_em)}` : 'Aguardando leitura'}
+              {ultimaLeitura
+                ? `Última leitura: ${formatarHora(ultimaLeitura.lido_em)} (${formatarTempoDecorrido(segundosDesdeUltima)})`
+                : 'Aguardando leitura'}
             </div>
 
             <div className="sensor-rows">
@@ -131,23 +158,6 @@ export function Dashboard({
                   {ultimaLeitura?.umidade_interna != null
                     ? `${Number(ultimaLeitura.umidade_interna).toFixed(1)}%`
                     : '--'}
-                </span>
-              </div>
-
-              <div className="sensor-item">
-                <span className="sensor-label">
-                  <Icon.Droplets size={16} />
-                  Ambiente externo
-                </span>
-                <span className="sensor-val mono">
-                  {ultimaLeitura?.temp_externa != null
-                    ? `${ultimaLeitura.temp_externa.toFixed(1)} °C`
-                    : '--'}
-                  {ultimaLeitura?.umidade_externa != null && (
-                    <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
-                      {' '}· {ultimaLeitura.umidade_externa.toFixed(0)}%
-                    </span>
-                  )}
                 </span>
               </div>
 
@@ -174,12 +184,12 @@ export function Dashboard({
                   Luz interna (LDR)
                 </span>
                 <span className="sensor-val mono">
-                  {ultimaLeitura?.luz_interna != null ? (
+                  {luzRawAtual !== null ? (
                     <>
                       {luzDetectadaAgora ? 'Claro' : 'Escuro'}
                       {luzPercentual !== null && (
                         <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
-                          {' '}· {luzPercentual}%
+                          {' '}· {luzPercentual}% ({luzRawAtual})
                         </span>
                       )}
                     </>
@@ -202,8 +212,14 @@ export function Dashboard({
           </section>
         )}
 
-        <section className={`alert-box ${statusAtual === 'EXCURSAO' ? 'is-alert' : ''}`}>
+        <section className={`alert-box ${statusAtual === 'EXCURSAO' || dispositivoOffline ? 'is-alert' : ''}`}>
           <div className="alert-box-title">Estado do monitoramento</div>
+
+          {dispositivoOffline && (
+            <div className="alert-chip warn">
+              Dispositivo sem enviar leituras {formatarTempoDecorrido(segundosDesdeUltima)} — verifique alimentação ou Wi-Fi do ESP32.
+            </div>
+          )}
 
           {statusAtual === 'EXCURSAO' ? (
             <div className="alert-chip alert">
@@ -215,13 +231,13 @@ export function Dashboard({
             </div>
           ) : luzDetectadaAgora ? (
             <div className="alert-chip warn">
-              Luminosidade detectada (LDR) com a porta fechada — verifique a vedação da caixa térmica.
+              Luminosidade detectada (LDR: {luzRawAtual}) com a porta fechada — verifique a vedação da caixa térmica.
             </div>
-          ) : (
+          ) : !dispositivoOffline ? (
             <div className="alert-chip ok">
               Sem excursões ativas · temperatura, umidade e vedação dentro do esperado.
             </div>
-          )}
+          ) : null}
         </section>
       </div>
 
@@ -280,7 +296,7 @@ export function Dashboard({
                     axisLine={false}
                     tickLine={false}
                   />
-                  <Tooltip content={<CustomTooltip />} />
+                  <Tooltip content={<CustomTooltip luzThreshold={luzThreshold} />} />
 
                   <ReferenceArea y1={tempMin} y2={tempMax} fill="var(--safe-band)" ifOverflow="extendDomain" />
 

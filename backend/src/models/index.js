@@ -19,9 +19,7 @@ const Dispositivo = sequelize.define('Dispositivo', {
 
 const Leitura = sequelize.define('Leitura', {
   temp_interna: { type: DataTypes.FLOAT, allowNull: false },
-  temp_externa: { type: DataTypes.FLOAT, allowNull: true },
   umidade_interna: { type: DataTypes.FLOAT, allowNull: true },
-  umidade_externa: { type: DataTypes.FLOAT, allowNull: true },
   porta_aberta: { type: DataTypes.BOOLEAN, defaultValue: false },
   luz_interna: { type: DataTypes.FLOAT, allowNull: true },
   alarme_local: { type: DataTypes.BOOLEAN, defaultValue: false },

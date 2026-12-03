@@ -17,8 +17,13 @@ app.use('/api', apiRoutes);
 
 async function iniciar() {
   try {
+    if (!process.env.JWT_SECRET) {
+      throw new Error('Variável de ambiente JWT_SECRET não definida no .env');
+    }
+
     await sequelize.authenticate();
-    await sequelize.sync({ alter: true });
+    // Usa sync() sem alter:true para evitar duplicação de índices UNIQUE no MySQL a cada reinicialização
+    await sequelize.sync();
     console.log('✅ Conectado ao MySQL e tabelas sincronizadas!');
 
     // Cria usuário padrão para facilitar os testes e a demo
@@ -42,6 +47,7 @@ async function iniciar() {
     });
   } catch (err) {
     console.error('❌ Erro ao iniciar servidor:', err.message);
+    process.exit(1);
   }
 }
 

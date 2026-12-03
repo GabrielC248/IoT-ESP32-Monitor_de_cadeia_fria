@@ -25,6 +25,7 @@ function MonitorShell() {
     dispositivo,
     ultimaLeitura,
     statusAtual,
+    luzThreshold,
     leituras,
     eventosPorta,
     excursoes,
@@ -67,6 +68,7 @@ function MonitorShell() {
             dispositivo={dispositivo}
             ultimaLeitura={ultimaLeitura}
             statusAtual={statusAtual}
+            luzThreshold={luzThreshold}
             leituras={leituras}
             eventosPorta={eventosPorta}
             config={config}
