@@ -203,7 +203,7 @@ menu "Cold Chain Monitor Configuration"
             default 3
             range 0 48
             help
-                GPIO conectado ao LED azul indicador de status do Wi-Fi (em série com resistor)
+                GPIO conectado ao LED azul indicador de status do Wi-Fi
 
     endmenu
 
@@ -279,20 +279,20 @@ menu "Cold Chain Monitor Configuration"
             default 4
             range 0 48
             help
-                GPIO conectado ao buzzer passivo (em série com resistor)
+                GPIO conectado ao buzzer passivo
 
         config BUZZER_DUTY_PCT
             int "Duty cycle / volume do buzzer (%)"
             default 50
             range 5 50
             help
-                Em buzzer passivo, 50% gera o volume máximo (onda quadrada simétrica); valores menores reduzem o volume
+                Em buzzer passivo, 50% gera o volume máximo e valores menores reduzem o volume
 
         config BUZZER_MUTE
             bool "Silenciar buzzer (modo debug)"
             default n
             help
-                Se ativado, mantém o buzzer sempre silencioso mesmo em estados de alerta
+                Se ativado, mantém o buzzer sempre silencioso mesmo em estados de alerta (y ou n)
 
     endmenu
 
