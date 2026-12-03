@@ -14,6 +14,7 @@
 #include "wifi.h"
 #include "http-client.h"
 #include "led_rgb.h"
+#include "buzzer.h"
 
 static const char *TAG = "app_main";
 
@@ -43,11 +44,15 @@ void app_main(void)
     TaskHandle_t led_rgb_handle = NULL;
     xTaskCreate(led_rgb_task, "led_rgb_task", 2048, NULL, 3, &led_rgb_handle);
 
+    TaskHandle_t buzzer_handle = NULL;
+    xTaskCreate(buzzer_task, "buzzer_task", 2048, NULL, 3, &buzzer_handle);
+
     // Task do controller
     static controller_parameters_t ctrl_parameters;
     ctrl_parameters.sensor_queue   = sensor_queue;
     ctrl_parameters.http_queue     = http_queue;
     ctrl_parameters.led_rgb_handle = led_rgb_handle;
+    ctrl_parameters.buzzer_handle  = buzzer_handle;
 
     TaskHandle_t controller_handle = NULL;
     xTaskCreate(controller_task, "controller_task", 3584, (void *)&ctrl_parameters, 5, &controller_handle);

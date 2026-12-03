@@ -47,4 +47,5 @@ typedef struct {
     QueueHandle_t sensor_queue;
     QueueHandle_t http_queue;
     TaskHandle_t led_rgb_handle;
+    TaskHandle_t buzzer_handle;
 } controller_parameters_t;

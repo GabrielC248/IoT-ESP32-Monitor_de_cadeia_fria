@@ -61,7 +61,8 @@ void controller_task(void *pvParameters)
 
     controller_parameters_t *params = (controller_parameters_t *)pvParameters;
     if (params == NULL || params->sensor_queue == NULL ||
-        params->http_queue == NULL || params->led_rgb_handle == NULL) {
+        params->http_queue == NULL || params->led_rgb_handle == NULL ||
+        params->buzzer_handle == NULL) {
         ESP_LOGE(TAG, "Parâmetros inválidos para o controller_task");
         vTaskDelete(NULL);
     }
@@ -150,6 +151,7 @@ void controller_task(void *pvParameters)
             last_state = next_state;
             ESP_LOGI(TAG, "Estado do sistema -> %s (Temp = %.2f °C, Umid = %.1f %%, Tampa = %s)", state_name(next_state), temp_avg, hum_avg, lid_open ? "ABERTA" : "FECHADA");
             xTaskNotify(params->led_rgb_handle, (uint32_t)next_state, eSetValueWithOverwrite);
+            xTaskNotify(params->buzzer_handle,  (uint32_t)next_state, eSetValueWithOverwrite);
         }
 
         // Envia telemetria única quando há mudança de estado, evento de porta ou intervalo periódico

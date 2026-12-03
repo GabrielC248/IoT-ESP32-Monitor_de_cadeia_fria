@@ -8,6 +8,7 @@
 #include "esp_wifi.h"
 #include "esp_netif.h"
 #include "nvs_flash.h"
+#include "driver/gpio.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -15,9 +16,10 @@
 
 static const char *TAGW = "WIFI";
 
-#define WIFI_CONNECTED_BIT BIT0
-#define WIFI_FAIL_BIT      BIT1
-#define WIFI_NUM_SSIDS     3
+#define WIFI_CONNECTED_BIT    BIT0
+#define WIFI_FAIL_BIT         BIT1
+#define WIFI_DISCONNECTED_BIT BIT2
+#define WIFI_NUM_SSIDS        3
 
 static esp_netif_t *netif_instance = NULL;
 static esp_event_handler_instance_t c_ip_event_handler = NULL;
@@ -29,6 +31,30 @@ static const char *SENHAS_SALVAS[WIFI_NUM_SSIDS] = { CONFIG_WIFI_PASSWORD1, CONF
 
 static int tentativas_con = 0;
 static int ssid_atual = 0;
+
+static esp_err_t wifi_led_init(void)
+{
+    gpio_config_t io_conf = {
+        .pin_bit_mask = (1ULL << CONFIG_WIFI_LED_GPIO),
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    esp_err_t ret = gpio_config(&io_conf);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAGW, "Falha ao configurar GPIO %d do LED Wi-Fi: %s",
+                 CONFIG_WIFI_LED_GPIO, esp_err_to_name(ret));
+        return ret;
+    }
+    gpio_set_level(CONFIG_WIFI_LED_GPIO, 0);
+    return ESP_OK;
+}
+
+static inline void wifi_led_set(int level)
+{
+    gpio_set_level(CONFIG_WIFI_LED_GPIO, level ? 1 : 0);
+}
 
 // Retorna o próximo índice >= start_idx que possua SSID não vazio
 static int find_next_valid_ssid(int start_idx)
@@ -74,6 +100,7 @@ static void c_event_handler(void *arg, esp_event_base_t event_base, int32_t even
         esp_wifi_connect();
     } else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
         xEventGroupClearBits(c_wifi_event_group, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT);
+        xEventGroupSetBits(c_wifi_event_group, WIFI_DISCONNECTED_BIT);
 
         if (tentativas_con < WIFI_TENTATIVA_MAX) {
             tentativas_con++;
@@ -98,14 +125,18 @@ static void c_event_handler(void *arg, esp_event_base_t event_base, int32_t even
         }
     } else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
-        ESP_LOGI(TAGW, "Conectado em '%s' | IP: " IPSTR, SSID_SALVAS[ssid_atual], IP2STR(&event->ip_info.ip));
+        ESP_LOGI(TAGW, "Conectado em '%s' | IP: " IPSTR,
+                 SSID_SALVAS[ssid_atual], IP2STR(&event->ip_info.ip));
         tentativas_con = 0;
+        xEventGroupClearBits(c_wifi_event_group, WIFI_DISCONNECTED_BIT | WIFI_FAIL_BIT);
         xEventGroupSetBits(c_wifi_event_group, WIFI_CONNECTED_BIT);
     }
 }
 
 esp_err_t wifi_init(void)
 {
+    wifi_led_init();
+
     esp_err_t ret = nvs_flash_init();
     if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         ESP_ERROR_CHECK(nvs_flash_erase());
@@ -147,7 +178,7 @@ esp_err_t wifi_init(void)
                                                         NULL,
                                                         &c_ip_event_handler));
 
-    ESP_LOGI(TAGW, "Driver Wi-Fi inicializado com sucesso");
+    ESP_LOGI(TAGW, "Driver Wi-Fi inicializado com sucesso (LED status no GPIO %d)", CONFIG_WIFI_LED_GPIO);
     return ESP_OK;
 }
 
@@ -158,6 +189,7 @@ void wifi_task(void *pvParameters)
     int first_idx = find_next_valid_ssid(0);
     if (first_idx < 0) {
         ESP_LOGE(TAGW, "Nenhum SSID configurado no menuconfig! Encerrando wifi_task.");
+        wifi_led_set(0);
         vTaskDelete(NULL);
     }
 
@@ -165,20 +197,32 @@ void wifi_task(void *pvParameters)
     tentativas_con = 0;
 
     if (wifi_apply_credentials(ssid_atual) != ESP_OK) {
+        wifi_led_set(0);
         vTaskDelete(NULL);
     }
 
     ESP_ERROR_CHECK(esp_wifi_start());
 
-    // Caso todas as redes falhem, aguarda 30s e reinicia o ciclo de reconexão automaticamente
-    while (1) {
-        EventBits_t bits = xEventGroupWaitBits(c_wifi_event_group,
-                                               WIFI_FAIL_BIT,
-                                               pdTRUE,
-                                               pdFALSE,
-                                               portMAX_DELAY);
+    // Gerencia o LED azul de status diretamente na wifi_task (0 tasks extras):
+    // - Conectado: aceso fixo (0% CPU aguardando evento de desconexão)
+    // - Conectando/reconectando: piscando rápido (250 ms)
+    // - Todas as redes falharam: apagado durante pausa de 30s antes de tentar novamente
+    int led_blink = 0;
 
-        if (bits & WIFI_FAIL_BIT) {
+    while (1) {
+        EventBits_t bits = xEventGroupGetBits(c_wifi_event_group);
+
+        if (bits & WIFI_CONNECTED_BIT) {
+            wifi_led_set(1);
+            xEventGroupWaitBits(c_wifi_event_group,
+                                WIFI_DISCONNECTED_BIT | WIFI_FAIL_BIT,
+                                pdFALSE,
+                                pdFALSE,
+                                portMAX_DELAY);
+        } else if (bits & WIFI_FAIL_BIT) {
+            wifi_led_set(0);
+            xEventGroupClearBits(c_wifi_event_group, WIFI_FAIL_BIT);
+
             ESP_LOGW(TAGW, "Aguardando 30s antes de tentar reconectar a partir do primeiro SSID...");
             vTaskDelay(pdMS_TO_TICKS(30000));
 
@@ -187,6 +231,15 @@ void wifi_task(void *pvParameters)
             if (wifi_apply_credentials(ssid_atual) == ESP_OK) {
                 esp_wifi_connect();
             }
+        } else {
+            // Conectando ou reconectando: alterna o LED a cada 250 ms e acorda imediatamente ao conectar
+            led_blink = !led_blink;
+            wifi_led_set(led_blink);
+            xEventGroupWaitBits(c_wifi_event_group,
+                                WIFI_CONNECTED_BIT | WIFI_FAIL_BIT,
+                                pdFALSE,
+                                pdFALSE,
+                                pdMS_TO_TICKS(250));
         }
     }
 }
@@ -198,6 +251,8 @@ esp_err_t wifi_disconnect(void)
 
 esp_err_t wifi_shutdown(void)
 {
+    wifi_led_set(0);
+
     if (esp_wifi_stop() != ESP_OK) {
         ESP_LOGW(TAGW, "Wi-Fi não estava em execução");
         return ESP_OK;

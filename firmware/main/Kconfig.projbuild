@@ -4,14 +4,14 @@ menu "Cold Chain Monitor Configuration"
 
         config MIN_TEMP
             int "Temperatura mínima em °C"
-            default 2
+            default 25
             range -40 80
             help
                 Abaixo desta temperatura o sistema entra em estado CRÍTICO
 
         config MAX_TEMP
             int "Temperatura máxima em °C"
-            default 8
+            default 27
             range -40 80
             help
                 Acima desta temperatura o sistema entra em estado CRÍTICO
@@ -198,6 +198,13 @@ menu "Cold Chain Monitor Configuration"
             help
                 Senha da rede Wi-Fi reserva 2
 
+        config WIFI_LED_GPIO
+            int "Pino GPIO do LED Azul de status do Wi-Fi"
+            default 3
+            range 0 48
+            help
+                GPIO conectado ao LED azul indicador de status do Wi-Fi (em série com resistor)
+
     endmenu
 
     menu "HTTP"
@@ -259,10 +266,34 @@ menu "Cold Chain Monitor Configuration"
 
         config LED_RGB_BRIGHTNESS_PCT
             int "Brilho máximo do LED RGB"
-            default 50
+            default 80
             range 1 100
             help
                 Limitação em porcentagem do duty cycle para evitar brilho excessivo
+    endmenu
+
+    menu "Buzzer Configuration"
+
+        config BUZZER_GPIO
+            int "Pino GPIO do Buzzer Passivo"
+            default 4
+            range 0 48
+            help
+                GPIO conectado ao buzzer passivo (em série com resistor)
+
+        config BUZZER_DUTY_PCT
+            int "Duty cycle / volume do buzzer (%)"
+            default 50
+            range 5 50
+            help
+                Em buzzer passivo, 50% gera o volume máximo (onda quadrada simétrica); valores menores reduzem o volume
+
+        config BUZZER_MUTE
+            bool "Silenciar buzzer (modo debug)"
+            default n
+            help
+                Se ativado, mantém o buzzer sempre silencioso mesmo em estados de alerta
+
     endmenu
 
 endmenu

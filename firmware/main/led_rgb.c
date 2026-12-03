@@ -95,7 +95,7 @@ static TickType_t led_rgb_apply_state(system_state_t state, bool blink_on)
             return portMAX_DELAY;
         case SYS_STATE_LID_OPEN:
             if (blink_on) {
-                led_rgb_set_color(255, 64, 0); // Amarelo piscando lento
+                led_rgb_set_color(255, 48, 0); // Amarelo piscando lento
             }
             return pdMS_TO_TICKS(500);
         case SYS_STATE_CRITICAL_TEMPERATURE:
