@@ -1,147 +1,144 @@
 #include "http-client.h"
-#include "esp_log.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <inttypes.h>
 #include "sdkconfig.h"
+#include "esp_log.h"
+#include "esp_http_client.h"
+
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/queue.h"
+
 #include "wifi.h"
 #include "types.h"
 
-//incluir sdkconfig para a chave da api
+static const char *TAGH = "HTTP-CLIENT";
 
+static char resposta[256] = {0};
+static int resposta_len = 0;
+static esp_http_client_handle_t cliente = NULL;
 
-char resposta[256] = {0};
+static esp_err_t http_event_handler(esp_http_client_event_t *evt)
+{
+    if (evt->event_id == HTTP_EVENT_ON_DATA && evt->data_len > 0) {
+        int space_left = (int)sizeof(resposta) - 1 - resposta_len;
+        if (space_left > 0) {
+            int copy_len = (evt->data_len < space_left) ? evt->data_len : space_left;
+            memcpy(resposta + resposta_len, evt->data, copy_len);
+            resposta_len += copy_len;
+            resposta[resposta_len] = '\0';
+        }
+    }
+    return ESP_OK;
+}
 
-esp_http_client_config_t config = {
-    .query = "esp",
-    .url = CONFIG_HTTP_SERVER_URL,
-    .user_data = resposta,
-    .disable_auto_redirect = true,
-    .timeout_ms = 15000,
-};
+esp_err_t http_get_with_url(const char *url)
+{
+    if (cliente == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
 
-esp_http_client_handle_t cliente;
-
-const char *TAGH = "HTTP-CLIENT";
-
-esp_err_t http_get_with_url(char *url){
-    
-    // inciar na task
-    // cliente = esp_http_client_init(&config);
+    resposta_len = 0;
+    resposta[0] = '\0';
 
     esp_http_client_set_url(cliente, url);
-
     esp_http_client_set_method(cliente, HTTP_METHOD_GET);
 
     esp_err_t err = esp_http_client_perform(cliente);
-
-    if(err == ESP_OK){
-        ESP_LOGI(TAGH, "HTTP GET Status = %d, content_length = %"PRId64,
-                esp_http_client_get_status_code(cliente),
-                esp_http_client_get_content_length(cliente));
-    }else{
-        ESP_LOGE(TAGH, "Falha ao enviar get: %s", esp_err_to_name(err));
-        return ESP_FAIL;
+    if (err == ESP_OK) {
+        ESP_LOGI(TAGH, "HTTP GET Status = %d, content_length = %" PRId64, esp_http_client_get_status_code(cliente), esp_http_client_get_content_length(cliente));
+        if (resposta_len > 0) {
+            ESP_LOGD(TAGH, "Resposta GET: %s", resposta);
+        }
+        esp_http_client_close(cliente);
+        return ESP_OK;
     }
 
-    ESP_LOG_BUFFER_HEX(TAGH, resposta, strlen(resposta));
+    ESP_LOGE(TAGH, "Falha ao enviar GET: %s", esp_err_to_name(err));
+    esp_http_client_close(cliente);
+    return err;
+}
 
-    return ESP_OK;
+esp_err_t http_post_with_url(const char *url, const char *dados)
+{
+    if (cliente == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
 
-};
+    resposta_len = 0;
+    resposta[0] = '\0';
 
-esp_err_t http_post_with_url(char *url, char *dados){
-    // const char *post_data = "{\"field1\":\"value1\"}";
     esp_http_client_set_url(cliente, url);
     esp_http_client_set_method(cliente, HTTP_METHOD_POST);
     esp_http_client_set_header(cliente, "Content-Type", "application/json");
-    esp_http_client_set_header(cliente, "x-api-key", CONFIG_API_KEY); //substituir por variável do menu
+    esp_http_client_set_header(cliente, "x-api-key", CONFIG_API_KEY);
     esp_http_client_set_post_field(cliente, dados, strlen(dados));
-    ESP_LOGI(TAGH, "Dados a serem envidados: /n %s", dados);
+
+    ESP_LOGI(TAGH, "Enviando POST para %s\nPayload: %s", url, dados);
+
     esp_err_t err = esp_http_client_perform(cliente);
-
-    if(err == ESP_OK){
-        ESP_LOGI(TAGH, "HTTP GET Status = %d, content_length = %"PRId64,
-                esp_http_client_get_status_code(cliente),
-                esp_http_client_get_content_length(cliente));
-    }else{
-        ESP_LOGE(TAGH, "Falha ao enviar post: %s", esp_err_to_name(err));
-        return ESP_FAIL;
-    };
-
-    ESP_LOG_BUFFER_HEX(TAGH, resposta, strlen(resposta));
-
-    // esp_http_client_set_post_field(cliente, NULL, 0);
-    esp_http_client_close(cliente);
-
-    return ESP_OK;
-};
-
-void http_task(void *pvParameters){
-
-    http_posting_t reading;
-
-    cliente = esp_http_client_init(&config);
-
-    if(cliente==NULL){
-        ESP_LOGE(TAGH, "Falha ao criar cliente! Desativando a task");
-        vTaskDelete(NULL);
-        return;
+    if (err == ESP_OK) {
+        ESP_LOGI(TAGH, "HTTP POST Status = %d, content_length = %" PRId64, esp_http_client_get_status_code(cliente), esp_http_client_get_content_length(cliente));
+        if (resposta_len > 0) {
+            ESP_LOGD(TAGH, "Resposta POST: %s", resposta);
+        }
+        esp_http_client_close(cliente);
+        return ESP_OK;
     }
 
+    ESP_LOGE(TAGH, "Falha ao enviar POST: %s", esp_err_to_name(err));
+    esp_http_client_close(cliente);
+    return err;
+}
 
-    while(true){
-    
-        if (wifi_wait_connection()==ESP_OK) {
+void http_task(void *pvParameters)
+{
+    QueueHandle_t http_queue = (QueueHandle_t)pvParameters;
+    if (http_queue == NULL) {
+        ESP_LOGE(TAGH, "http_queue inválida! Encerrando http_task.");
+        vTaskDelete(NULL);
+    }
 
-            if (xQueueReceive(http_queue, &reading, pdMS_TO_TICKS(50)) == pdTRUE) {
-                
-                // char payload[256];
-                //     int payload_length;
-
-                    ESP_LOGI(TAGH,
-                             "Leitura recebida: T interna=%.2f, T externa=%.2f, umidade externa=%.2f",
-                             reading.temp_interna,
-                             reading.temp_externa,
-                             reading.umidade_externa);
-                    //formatar json
-
-                    char payload[256];
-                    int payload_length;
-
-                    // if (reading.luz_interna == 0) {
-                    //     ESP_LOGE(TAGH, "Leitura sem valor para luz_interna");
-                    // } else {
-                        payload_length = snprintf(
-                            payload, sizeof(payload),
-                            "{\"temp_interna\":%.2f,\"temp_externa\":%.2f,"
-                            "\"umidade_interna\":%.2f,\"umidade_externa\":%.2f,"
-                            "\"porta_aberta\":%s,\"luz_interna\":\"%d\","
-                            "\"alarme_local\":%s}",
-                            reading.temp_interna,
-                            reading.temp_externa,
-                            reading.umidade_interna,
-                            reading.umidade_externa,
-                            reading.porta_aberta ? "true" : "false",
-                            reading.luz_interna,
-                            reading.alarme_local ? "true" : "false"
-                        );
-
-                        if (payload_length < 0 || payload_length >= sizeof(payload)) {
-                            ESP_LOGE(TAGH, "Leitura muito grande para o payload HTTP");
-                        } else {
-                            ESP_LOGI(TAGH, "URL configurada: %s", CONFIG_HTTP_SERVER_URL);
-                            http_post_with_url(CONFIG_HTTP_SERVER_URL, payload);
-                        }
-                    // }
-
-                             // http_post_with_url(CONFIG_HTTP_SERVER_URL, reading);
-            }else{
-                ESP_LOGI(TAGH, "Sem dados na fila");
-            };
-            // ESP_LOGI(TAGH, "enviando post");
-        };
-
-        //verifica com frequência se tem post para pegar os eventos
-        vTaskDelay(pdMS_TO_TICKS(100));
+    esp_http_client_config_t config = {
+        .url = CONFIG_HTTP_SERVER_URL,
+        .event_handler = http_event_handler,
+        .disable_auto_redirect = true,
+        .timeout_ms = CONFIG_HTTP_TIMEOUT,
     };
-    
 
-};
+    cliente = esp_http_client_init(&config);
+    if (cliente == NULL) {
+        ESP_LOGE(TAGH, "Falha ao criar cliente HTTP! Encerrando http_task.");
+        vTaskDelete(NULL);
+    }
+
+    http_posting_t reading;
+    char payload[256];
+
+    while (1) {
+        // Bloqueia sem consumir CPU nem gerar spam de logs até chegar um pacote na fila
+        if (xQueueReceive(http_queue, &reading, portMAX_DELAY) == pdTRUE) {
+            if (wifi_wait_connection() == ESP_OK) {
+                int payload_length = snprintf(
+                    payload, sizeof(payload),
+                    "{\"temp_interna\":%.2f,\"umidade_interna\":%.2f,"
+                    "\"porta_aberta\":%s,\"luz_interna\":%.2f,"
+                    "\"alarme_local\":%s}",
+                    reading.temp_interna,
+                    reading.umidade_interna,
+                    reading.porta_aberta ? "true" : "false",
+                    reading.luz_interna,
+                    reading.alarme_local ? "true" : "false"
+                );
+
+                if (payload_length < 0 || payload_length >= (int)sizeof(payload)) {
+                    ESP_LOGE(TAGH, "Leitura muito grande para o buffer do payload HTTP");
+                } else {
+                    http_post_with_url(CONFIG_HTTP_SERVER_URL, payload);
+                }
+            }
+        }
+    }
+}

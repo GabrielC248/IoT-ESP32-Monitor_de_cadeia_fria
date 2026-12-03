@@ -4,15 +4,15 @@ menu "Cold Chain Monitor Configuration"
 
         config MIN_TEMP
             int "Temperatura mínima em °C"
-            default 24
-            range 0 30
+            default 2
+            range -40 80
             help
                 Abaixo desta temperatura o sistema entra em estado CRÍTICO
 
         config MAX_TEMP
             int "Temperatura máxima em °C"
-            default 26
-            range 0 30
+            default 8
+            range -40 80
             help
                 Acima desta temperatura o sistema entra em estado CRÍTICO
 
@@ -163,48 +163,75 @@ menu "Cold Chain Monitor Configuration"
     menu "Wi-Fi"
 
         config WIFI_SSID1
-            string "PASSWORD 1"
-            default "CLARO_JANISSON-2G"
+            string "SSID 1"
+            default ""
+            help
+                Nome da rede Wi-Fi principal (configure localmente no menuconfig)
 
         config WIFI_PASSWORD1
-            string "Cordeiro33"
+            string "PASSWORD 1"
             default ""
-        
+            help
+                Senha da rede Wi-Fi principal
+
         config WIFI_SSID2
             string "SSID 2"
-            default "AndroidAP"
+            default ""
+            help
+                Nome da rede Wi-Fi reserva 1 (deixe vazio se não usar)
 
         config WIFI_PASSWORD2
             string "PASSWORD 2"
-            default "andressa123"
+            default ""
+            help
+                Senha da rede Wi-Fi reserva 1
 
         config WIFI_SSID3
             string "SSID 3"
             default ""
+            help
+                Nome da rede Wi-Fi reserva 2 (deixe vazio se não usar)
 
         config WIFI_PASSWORD3
             string "PASSWORD 3"
             default ""
+            help
+                Senha da rede Wi-Fi reserva 2
 
     endmenu
 
     menu "HTTP"
 
-    config HTTP_SERVER_URL
-        string "URL do servidor HTTP"
-        default "http://192.168.0.43:3000/api/leituras"
-        # default "https://postman-echo.com/post"
+        config HTTP_SERVER_URL
+            string "URL do servidor HTTP"
+            default "http://192.168.0.43:3000/api/leituras"
+            help
+                Endpoint REST para envio das leituras via POST
 
-    config HTTP_TIMEOUT
-        int "Timeout da requisicao (ms)"
-        default 60000
+        config HTTP_TIMEOUT
+            int "Timeout da requisição HTTP (ms)"
+            default 15000
+            range 1000 60000
+            help
+                Tempo máximo de espera pela resposta do servidor HTTP em milissegundos
+
+        config HTTP_POST_INTERVAL_MS
+            int "Intervalo de envio periódico HTTP (ms)"
+            default 10000
+            range 1000 300000
+            help
+                Intervalo entre envios periódicos de telemetria (mudanças de estado enviam imediatamente)
 
     endmenu
 
-    menu API-KEY
+    menu "API-KEY"
+
         config API_KEY
-        string "KEY do equipamento"
-        default "chave-caixa-01"
+            string "KEY do equipamento"
+            default "chave-caixa-01"
+            help
+                Chave de autenticação enviada no header x-api-key
+
     endmenu
 
     menu "LED RGB Configuration"

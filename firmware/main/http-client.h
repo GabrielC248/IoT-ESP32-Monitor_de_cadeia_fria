@@ -1,9 +1,7 @@
-#include "esp_http_client.h"
+#pragma once
 
-extern char resposta[256];
-extern esp_http_client_config_t config;
-extern esp_http_client_handle_t cliente;
+#include "esp_err.h"
 
-esp_err_t http_get_with_url(char *url);
-esp_err_t http_post_with_url(char *url, char *dados);
+esp_err_t http_get_with_url(const char *url);
+esp_err_t http_post_with_url(const char *url, const char *dados);
 void http_task(void *pvParameters);

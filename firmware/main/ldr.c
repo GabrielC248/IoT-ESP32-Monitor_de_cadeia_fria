@@ -12,9 +12,15 @@ static const char *TAG = "ldr_task";
 // Quantidade de amostras tiradas a cada ciclo de medição do ADC
 #define ADC_SAMPLES 8
 
-// Handles do ADC1 e do canal do LDR
+// Handles do ADC1, canal do LDR e última leitura bruta (acesso atômico 32 bits no ESP32-S3)
 static adc_oneshot_unit_handle_t adc1_handle = NULL;
 static adc_channel_t ldr_channel;
+static volatile int ldr_last_raw = 0;
+
+int ldr_get_last_raw(void)
+{
+    return ldr_last_raw;
+}
 
 // Inicializa a unidade ADC1 e configura o canal correspondente ao pino GPIO do LDR
 static esp_err_t ldr_init(void)
@@ -102,6 +108,7 @@ void ldr_task(void *pvParameters)
     while (1) {
         int raw_value = 0;
         if (ldr_read(&raw_value) == ESP_OK) {
+            ldr_last_raw = raw_value;
             int new_state = last_state;
 
             // Na primeira leitura (-1), decide diretamente pelo THRESHOLD
